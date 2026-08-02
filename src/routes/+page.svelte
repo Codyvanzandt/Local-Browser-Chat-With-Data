@@ -237,7 +237,7 @@
 						<pre
 							class="overflow-x-auto rounded border border-gray-200 bg-white p-3 text-xs text-gray-800">{item.result.sql}</pre>
 					{:else if item.result?.status === 'complete'}
-						<p class="text-sm leading-relaxed">{item.result.answer}</p>
+						<p class="whitespace-pre-line text-sm leading-relaxed">{item.result.answer}</p>
 						<pre
 							class="overflow-x-auto rounded border border-gray-200 bg-white p-3 text-xs text-gray-800">{item.result.sql}</pre>
 						{#if item.result.result.length}

@@ -143,8 +143,8 @@ export async function resolveMention(
 	}
 
 	if (dimension.source.kind === 'static') {
-		return resolveStaticDimension(mention.text, mention.type, dimension);
+		return resolveStaticDimension(mention.text, mention.type, dimension as StaticDimensionConfig);
 	}
 
-	return resolveLookupDimension(mention.text, mention.type, dimension);
+	return resolveLookupDimension(mention.text, mention.type, dimension as LookupDimensionConfig);
 }

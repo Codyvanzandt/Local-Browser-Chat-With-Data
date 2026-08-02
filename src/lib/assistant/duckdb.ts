@@ -34,5 +34,11 @@ export async function queryDuckDb<T extends Record<string, unknown> = Record<str
 ): Promise<T[]> {
 	const conn = await initDuckDb();
 	const result = await conn.query(sql);
-	return result.toArray().map((row) => row.toJSON() as T);
+	return result.toArray().map((row) => {
+		const json = row.toJSON() as Record<string, unknown>;
+		for (const [key, value] of Object.entries(json)) {
+			if (typeof value === 'bigint') json[key] = Number(value);
+		}
+		return json as T;
+	});
 }
