@@ -12,7 +12,7 @@
 		type Candidate,
 		type Resolution,
 		type Extraction
-	} from '$lib/assistant';
+	} from '$lib/text-to-sql';
 
 	const examples = [
 		'Show me the top performing young engineering faculty.',
