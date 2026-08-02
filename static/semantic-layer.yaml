@@ -1,0 +1,132 @@
+version: 1
+
+tables:
+  faculty:
+    table: faculty
+    grain: [aauid, department_id]
+
+  faculty_metrics_current:
+    table: faculty_metrics_current
+    grain: [aauid, department_id]
+
+  departments:
+    table: departments
+    grain: [department_id]
+
+  schools:
+    table: schools
+    grain: [school_id]
+
+joins:
+  - from: faculty_metrics_current.aauid
+    to: faculty.aauid
+
+  - from: faculty.department_id
+    to: departments.department_id
+
+  - from: departments.school_id
+    to: schools.school_id
+
+metrics:
+  sri_percentile:
+    description: Faculty scholarly research performance percentile
+    aliases:
+      - top performing
+      - best performing
+      - highest performing
+      - strongest researchers
+      - research performance
+    source:
+      table: faculty_metrics_current
+      column: sri_percentile
+    direction: higher_is_better
+    grain: [aauid, department_id]
+    rules:
+      - Do not average percentile values.
+      - Faculty may have multiple departmental affiliations.
+      - Avoid duplicate faculty when returning faculty-level results.
+      - Use current faculty data unless historical data is requested.
+
+  faculty_count:
+    description: Number of distinct faculty members
+    aliases:
+      - faculty count
+      - number of faculty
+      - faculty headcount
+      - how many faculty
+    expression: COUNT(DISTINCT faculty.aauid)
+    rules:
+      - Use current faculty data unless historical data is requested.
+
+dimensions:
+  title:
+    description: Faculty title or rank, including assistant professor, associate professor, full professor, junior faculty, or young faculty.
+    object_aliases: [title, titles, rank, ranks, faculty title]
+    source:
+      kind: static
+      table: faculty
+      column: title
+      values:
+        Assistant Professor:
+          - assistant professor
+          - assistant professors
+          - young
+          - young faculty
+          - junior
+          - junior faculty
+          - junior professor
+        Associate Professor:
+          - associate professor
+          - associate professors
+        Professor:
+          - professor
+          - professors
+          - full professor
+          - full professors
+        Lecturer:
+          - lecturer
+          - lecturers
+    resolution:
+      max_score: 0.25
+      min_margin: 0.10
+
+  faculty:
+    description: An individual faculty member, or faculty members generally.
+    object_aliases: [faculty, faculty member, faculty members]
+    source:
+      kind: lookup
+      table: faculty
+      id_column: aauid
+      label_column: display_name
+      search_columns: [display_name, email]
+      context_columns: [title, department_name, school_name]
+    resolution:
+      max_score: 0.35
+      min_margin: 0.15
+
+  school:
+    description: A university school or college, such as Engineering, Humanities, or Natural Sciences.
+    object_aliases: [school, schools, college, colleges]
+    source:
+      kind: lookup
+      table: schools
+      id_column: school_id
+      label_column: school_name
+      search_columns: [school_name]
+    resolution:
+      max_score: 0.40
+      min_margin: 0.10
+
+  department:
+    description: An academic department, such as Computer Science, History, Chemistry, or Economics.
+    object_aliases: [department, departments, academic department, academic departments]
+    source:
+      kind: lookup
+      table: departments
+      id_column: department_id
+      label_column: department_name
+      search_columns: [department_name]
+      context_columns: [school_name]
+    resolution:
+      max_score: 0.40
+      min_margin: 0.10
