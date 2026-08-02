@@ -1,10 +1,4 @@
-# Local Text-to-SQL
-
-Browser-local semantic text-to-SQL MVP. Asks natural-language questions over mock faculty data using:
-
-1. Local LLM extraction (Chrome Prompt API / Gemini Nano, with a deterministic stub fallback)
-2. Fuse.js mention resolution against a YAML semantic layer
-3. DuckDB-Wasm SQL generation, validation, and execution
+Browser-local semantic text-to-SQL MVP using the Chrome Prompt API (Gemini Nano), Fuse.js resolution, DuckDB-Wasm, and a YAML semantic layer.
 
 ## Run
 
@@ -13,7 +7,20 @@ npm install
 npm run dev
 ```
 
-Open the app, try an example question, and clarify when prompted (e.g. two faculty named Michael Wong).
+Open the app in **Chrome 148+ on desktop**. Gemini Nano downloads on first use through the Prompt API.
+
+## Gemini Nano requirements
+
+The Chrome [Prompt API](https://developer.chrome.com/docs/ai/prompt-api) runs Gemini Nano locally. Your environment needs:
+
+- Chrome 148+ on Windows 10+, macOS 13+, Linux, or Chromebook Plus
+- 16 GB RAM and 4+ CPU cores (CPU inference) or 4 GB+ VRAM (GPU inference)
+- ~22 GB free disk in the Chrome profile volume
+- Unmetered network for the first model download
+
+In Chrome, confirm the model at `chrome://on-device-internals`. If `LanguageModel.availability()` returns `downloadable`, use the in-app **Download Gemini Nano** button (requires a user click).
+
+This cloud dev VM exposes `LanguageModel` but reports `unavailable` because it has 15 GB RAM. Run locally on a supported machine to use the real model.
 
 ## Test
 
@@ -24,6 +31,6 @@ npm test
 ## Notes
 
 - All query results stay in the browser.
-- If the Prompt API is unavailable, the UI shows **Using stub model** and a heuristic stub drives extraction/SQL/summary so the pipeline still demos end-to-end.
+- There is no heuristic stub fallback; extraction, SQL, and summarization all call Gemini Nano.
 - Semantic config lives in `static/semantic-layer.yaml`.
-- Core logic lives in `src/lib/text-to-sql/` (semantic, resolution, sql, model, pipeline, db).
+- Core logic lives in `src/lib/text-to-sql/`.

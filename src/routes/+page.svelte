@@ -6,12 +6,14 @@
 		handleQuestion,
 		continueAfterResolution,
 		applyClarification,
-		isUsingStubModel,
+		probeModelStatus,
+		prepareLocalModel,
 		type SemanticConfig,
 		type PipelineResult,
 		type Candidate,
 		type Resolution,
-		type Extraction
+		type Extraction,
+		type ModelStatus
 	} from '$lib/text-to-sql';
 
 	const examples = [
@@ -29,10 +31,10 @@
 	let config = $state.raw<SemanticConfig | null>(null);
 	let ready = $state(false);
 	let startupError = $state<string | null>(null);
+	let modelStatus = $state<ModelStatus>({ state: 'checking' });
 	let input = $state('');
 	let busy = $state(false);
 	let progress = $state<string | null>(null);
-	let usingStub = $state(false);
 	let messages = $state.raw<ChatItem[]>([]);
 	let pending = $state.raw<{
 		question: string;
@@ -44,16 +46,40 @@
 	const ambiguity = $derived(
 		pending?.ambiguities.find((item) => item.status === 'ambiguous') ?? null
 	);
+	const canAsk = $derived(ready && modelStatus.state === 'ready' && !busy);
 
 	onMount(async () => {
 		try {
-			const [cfg] = await Promise.all([loadSemanticConfig(), initDuckDb()]);
+			const [cfg, , status] = await Promise.all([
+				loadSemanticConfig(),
+				initDuckDb(),
+				probeModelStatus()
+			]);
 			config = cfg;
+			modelStatus = status;
 			ready = true;
 		} catch (e) {
 			startupError = e instanceof Error ? e.message : 'Failed to start';
 		}
 	});
+
+	async function downloadModel() {
+		busy = true;
+		modelStatus = { state: 'downloading', progress: 0 };
+		try {
+			await prepareLocalModel((progress) => {
+				modelStatus = { state: 'downloading', progress };
+			});
+			modelStatus = { state: 'ready' };
+		} catch (e) {
+			modelStatus = {
+				state: 'unavailable',
+				reason: e instanceof Error ? e.message : 'Failed to prepare Gemini Nano'
+			};
+		} finally {
+			busy = false;
+		}
+	}
 
 	function candidateLabel(candidate: Candidate) {
 		const parts = [candidate.value];
@@ -70,7 +96,6 @@
 	}
 
 	function applyResult(question: string, result: PipelineResult) {
-		usingStub = isUsingStubModel();
 		if (result.status === 'needs_clarification') {
 			pending = {
 				question: result.question,
@@ -86,7 +111,7 @@
 	}
 
 	async function ask(question = input.trim()) {
-		if (!config || !question || busy) return;
+		if (!config || !question || !canAsk) return;
 		busy = true;
 		progress = 'Extracting';
 		input = '';
@@ -153,9 +178,13 @@
 <main class="mx-auto min-h-screen max-w-2xl bg-gray-50 px-4 py-8 text-gray-900">
 	<header class="mb-6 flex items-center justify-between gap-3">
 		<h1 class="text-xl font-semibold tracking-tight">Local Text-to-SQL</h1>
-		{#if usingStub}
-			<span class="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800"
-				>Using stub model</span
+		{#if modelStatus.state === 'ready'}
+			<span class="rounded border border-green-300 bg-green-50 px-2 py-0.5 text-xs text-green-800"
+				>Gemini Nano ready</span
+			>
+		{:else if modelStatus.state === 'downloading'}
+			<span class="rounded border border-blue-300 bg-blue-50 px-2 py-0.5 text-xs text-blue-800"
+				>Downloading {Math.round(modelStatus.progress * 100)}%</span
 			>
 		{/if}
 	</header>
@@ -165,11 +194,41 @@
 	{:else if !ready}
 		<p class="text-sm text-gray-500">Loading…</p>
 	{:else}
+		{#if modelStatus.state === 'checking'}
+			<p class="mb-4 text-sm text-gray-500">Checking Gemini Nano availability…</p>
+		{:else if modelStatus.state === 'downloadable'}
+			<div class="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+				<p class="mb-2">Gemini Nano can run locally in Chrome but needs a one-time download.</p>
+				<button
+					type="button"
+					class="rounded border border-blue-700 bg-blue-700 px-3 py-1.5 text-white disabled:opacity-50"
+					disabled={busy}
+					onclick={downloadModel}
+				>
+					Download Gemini Nano
+				</button>
+			</div>
+		{:else if modelStatus.state === 'downloading'}
+			<p class="mb-4 text-sm text-blue-700">
+				Downloading Gemini Nano… {Math.round(modelStatus.progress * 100)}%
+			</p>
+		{:else if modelStatus.state === 'unavailable'}
+			<div class="mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+				<p class="font-medium">Gemini Nano is unavailable in this browser.</p>
+				<p class="mt-1">{modelStatus.reason}</p>
+				<p class="mt-2 text-xs">
+					Requires Chrome 148+ desktop, 16 GB RAM, 4+ CPU cores, and ~22 GB free disk. The model
+					downloads on first use via the Chrome Prompt API.
+				</p>
+			</div>
+		{/if}
+
 		<div class="mb-4 flex flex-wrap gap-2">
 			{#each examples as example (example)}
 				<button
 					type="button"
-					class="rounded border border-gray-300 bg-white px-2.5 py-1 text-left text-xs text-gray-700 hover:bg-gray-100"
+					class="rounded border border-gray-300 bg-white px-2.5 py-1 text-left text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+					disabled={!canAsk}
 					onclick={() => (input = example)}
 				>
 					{example}
@@ -185,15 +244,15 @@
 			}}
 		>
 			<input
-				class="min-w-0 flex-1 rounded border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+				class="min-w-0 flex-1 rounded border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500 disabled:bg-gray-100"
 				placeholder="Ask a question…"
 				bind:value={input}
-				disabled={busy}
+				disabled={!canAsk}
 			/>
 			<button
 				type="submit"
 				class="rounded border border-gray-800 bg-gray-900 px-3 py-2 text-sm text-white disabled:opacity-50"
-				disabled={busy || !input.trim()}
+				disabled={!canAsk || !input.trim()}
 			>
 				Ask
 			</button>

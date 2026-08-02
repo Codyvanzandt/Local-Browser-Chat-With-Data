@@ -1,11 +1,10 @@
 import type { SqlContext } from '../types';
 import { buildSqlPrompt } from '../prompts/build-prompts';
-import { runTextPrompt } from './run-text-prompt';
+import { promptText } from './prompt-api';
 import { parseSqlFromModelResponse } from './parse-sql-response';
-import { stubGenerateSql } from './stub/generate-sql';
 
 export async function generateSql(question: string, context: SqlContext): Promise<string> {
-	const text = await runTextPrompt(buildSqlPrompt(question, context), () => stubGenerateSql(question, context));
+	const text = await promptText(buildSqlPrompt(question, context));
 	return parseSqlFromModelResponse(text);
 }
 

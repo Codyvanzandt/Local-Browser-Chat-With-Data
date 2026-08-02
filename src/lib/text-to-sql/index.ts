@@ -17,7 +17,18 @@ export { handleQuestion } from './pipeline/handle-question';
 export { continueAfterResolution } from './pipeline/continue-after-resolution';
 export { applyClarification } from './pipeline/apply-clarification';
 
-export { isUsingStubModel } from './model/using-stub';
+export {
+	isPromptApiSupported,
+	checkAvailability,
+	probeModelStatus,
+	prepareLocalModel,
+	promptText,
+	promptJson,
+	destroyLocalModel,
+	type ModelStatus
+} from './model/prompt-api';
+export { PromptApiUnavailableError, PromptApiError } from './model/model-error';
+
 export { clearLookupCache } from './resolution/lookup-cache';
 
 export { normalizeText } from './resolution/normalize-text';
@@ -39,6 +50,3 @@ export {
 } from './prompts/build-prompts';
 
 export { extractSql } from './model/generate-sql';
-export { stubExtractQuestion as stubExtract } from './model/stub/extract-question';
-export { stubGenerateSql as stubSql } from './model/stub/generate-sql';
-export { stubSummarizeResult as stubSummary } from './model/stub/summarize-result';
