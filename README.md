@@ -26,3 +26,4 @@ npm test
 - All query results stay in the browser.
 - If the Prompt API is unavailable, the UI shows **Using stub model** and a heuristic stub drives extraction/SQL/summary so the pipeline still demos end-to-end.
 - Semantic config lives in `static/semantic-layer.yaml`.
+- Core logic lives in `src/lib/text-to-sql/` (semantic, resolution, sql, model, pipeline, db).
